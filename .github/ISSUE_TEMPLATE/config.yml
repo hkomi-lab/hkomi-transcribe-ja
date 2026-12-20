@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: hKomi Hugging Face Collection
+    url: https://huggingface.co/hKomi
+    about: Model cards, GGUF presets, and the hKomi collection on Hugging Face.
+  - name: hKomi Nano JA & Pico JA model guide
+    url: https://hkomi.com/models/nano-pico-ja/
+    about: Benchmarks, deployment options, and usage guidance for Nano JA and Pico JA.

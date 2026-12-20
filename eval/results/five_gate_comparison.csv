@@ -1,0 +1,12 @@
+model,params_m,fleurs_nfkc_cer,reazonspeech_s0_cer,reazonspeech_domain,cv22_ja_cer,yodas2_dev_cer,avg4_cer,speed_fleurs_xrt,vram_fleurs_gib,musan_clips_of_100,musan_ch_per_min
+hKomi/hkomi-transcribe-nano-ja (clean),455.9,3.33,11.30,ZS,17.39,38.98,17.75,816.0,3.14,5,11.10
+hKomi/hkomi-transcribe-pico-ja (clean),281.1,5.13,20.53,ZS,18.81,36.64,20.28,872.0,2.82,4,3.13
+CohereLabs/cohere-transcribe-2.0-nano (base),455.9,4.22,8.39,unspecified,19.38,40.07,18.02,847.2,3.14,10,
+CohereLabs/cohere-transcribe-2.0 (teacher),2147.1,2.33,6.84,unspecified,16.67,38.72,16.14,385.3,6.31,7,
+nvidia/parakeet-tdt_ctc-0.6b-ja,622.5,5.94,10.40,ID,18.63,37.69,18.17,778.5,5.22,99,22.92
+openai/whisper-large-v3,1543.5,5.45,14.62,ZS,21.68,31.31,18.27,102.2,11.05,100,180.78
+reazon-research/reazonspeech-nemo-v2,619.2,6.65,4.83,ID,21.93,41.49,18.72,579.3,5.17,44,7.56
+kotoba-tech/kotoba-whisper-v2.0,756.4,6.97,11.78,ID,21.73,37.14,19.41,245.6,2.83,100,21.62
+openai/whisper-large-v3-turbo,808.9,5.48,11.50,ZS,24.48,42.92,21.10,204.5,2.93,100,92.96
+neosophie/Qwen3-ASR-1.7B-JA,2038.1,5.06,24.22,unspecified,21.74,39.05,22.52,161.8,5.84,97,30.65
+Qwen/Qwen3-ASR-0.6B,782.4,8.61,29.72,ZS,24.50,42.58,26.35,260.8,5.47,79,21.03

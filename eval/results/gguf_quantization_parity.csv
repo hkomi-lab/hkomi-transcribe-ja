@@ -1,0 +1,15 @@
+family,file,quant,size_mib,fleurs_nfkc_cer,reazonspeech_zs_cer,cv22_ja_cer,yodas2_dev_cer,avg4_cer,musan_clips_of_100,musan_ch_per_min,cuda_allspeech_bs16_xrt,cpu_ryzen7700x_16t_bs1_xrt,model_load_ms
+nano,PyTorch BF16 (reference),BF16,869.9,3.33,11.30,17.39,38.98,17.75,5,11.10,,,
+nano,hkomi-transcribe-nano-ja-BF16.gguf,BF16,898.3,3.36,11.42,17.74,39.72,18.06,5,36.79,392.9,11.7,246.7
+nano,hkomi-transcribe-nano-ja-F16.gguf,F16,898.3,3.34,11.40,17.74,39.72,18.05,5,36.79,402.9,12.4,264.8
+nano,hkomi-transcribe-nano-ja-Q8_0.gguf,Q8_0,503.3,3.34,11.34,17.72,38.20,17.65,5,10.04,351.5,20.1,215.2
+nano,hkomi-transcribe-nano-ja-Q6_K.gguf,Q6_K,401.3,3.30,11.33,17.72,39.68,18.01,5,37.21,346.4,25.4,207.7
+nano,hkomi-transcribe-nano-ja-Q5_K_M.gguf,Q5_K_M,367.9,3.40,11.44,18.65,37.92,17.85,5,9.21,339.1,21.8,196.1
+nano,hkomi-transcribe-nano-ja-Q4_K_M.gguf,Q4_K_M,319.2,3.48,11.24,17.79,38.45,17.74,5,36.79,346.3,26.4,188.3
+pico,PyTorch BF16 (reference),BF16,536.3,5.13,20.53,18.81,36.64,20.28,4,3.13,,,
+pico,hkomi-transcribe-pico-ja-BF16.gguf,BF16,564.2,5.15,21.52,19.83,37.55,21.01,4,3.19,473.0,15.3,227.5
+pico,hkomi-transcribe-pico-ja-F16.gguf,F16,564.2,5.12,21.53,19.82,37.54,21.00,4,3.19,492.7,15.1,215.0
+pico,hkomi-transcribe-pico-ja-Q8_0.gguf,Q8_0,325.4,5.15,21.59,19.96,36.59,20.82,4,3.01,440.6,29.8,205.9
+pico,hkomi-transcribe-pico-ja-Q6_K.gguf,Q6_K,263.7,5.15,21.57,19.79,36.79,20.82,4,3.07,435.3,32.1,181.8
+pico,hkomi-transcribe-pico-ja-Q5_K_M.gguf,Q5_K_M,244.7,5.21,21.63,19.99,36.86,20.92,3,2.95,429.0,31.0,182.7
+pico,hkomi-transcribe-pico-ja-Q4_K_M.gguf,Q4_K_M,216.6,6.77,22.05,20.06,37.40,21.57,4,3.37,431.4,24.3,197.1

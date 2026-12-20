@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights & local caches (weights live on Hugging Face Hub)
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.onnx
+.cache/
+
+# Local eval outputs & audio scratch
+eval_out/
+subtitles_out/
+*.srt
+*.vtt
+*.ass
+!tests/fixtures/*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

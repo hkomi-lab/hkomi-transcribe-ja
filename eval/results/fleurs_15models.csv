@@ -1,0 +1,16 @@
+model,hf_repo,params_m,fleurs_jacer_strict_cer,speed_xrt,peak_vram_gib,musan_clips_of_100,license
+Cohere 2.0 (teacher),CohereLabs/cohere-transcribe-2.0,2147.1,2.30,385.3,6.31,7,Apache-2.0
+hKomi Nano JA,hKomi/hkomi-transcribe-nano-ja,455.9,3.21,816.0,3.14,5,Apache-2.0
+KLab-ASR v1.0,TUT-SLP-lab/KLab-ASR-v1.0,612.8,3.24,2389.3,3.45,23,CC-BY-NC-4.0
+Haas-ja-v1.0,third-intelligence/Haas-ja-v1.0,615.8,3.70,1909.4,3.56,42,Apache-2.0
+Cohere 2.0-nano (base),CohereLabs/cohere-transcribe-2.0-nano,455.9,3.95,847.2,3.14,10,Apache-2.0
+Granite 5.0 470M TurboCTC,ibm-granite/granite-speech-5.0-470m-turboctc,472.9,4.06,2828.4,1.76,8,Apache-2.0
+Qwen3-ASR 1.7B-JA,neosophie/Qwen3-ASR-1.7B-JA,2038.1,4.79,161.8,5.84,97,Apache-2.0
+hKomi Pico JA,hKomi/hkomi-transcribe-pico-ja,281.1,5.03,872.0,2.82,4,Apache-2.0
+Kanaria v1.0 (ONNX FP32),Parakeet-Inc/kanaria,262.0,5.07,773.5,7.38,79,Apache-2.0
+Whisper Large v3,openai/whisper-large-v3,1543.5,5.20,102.2,11.05,100,MIT
+Whisper v3 Turbo,openai/whisper-large-v3-turbo,808.9,5.25,204.5,2.93,100,MIT
+Parakeet 0.6B JA,nvidia/parakeet-tdt_ctc-0.6b-ja,622.5,5.49,778.5,5.22,99,CC-BY-4.0
+ReazonSpeech NeMo v2,reazon-research/reazonspeech-nemo-v2,619.2,6.33,579.3,5.17,44,Apache-2.0
+Kotoba-Whisper v2.0,kotoba-tech/kotoba-whisper-v2.0,756.4,6.67,245.6,2.83,100,MIT
+Qwen3-ASR 0.6B,Qwen/Qwen3-ASR-0.6B,782.4,8.17,260.8,5.47,79,Apache-2.0

@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a bug in hkomi-transcribe, the hKomi JA models, GGUF inference, or the Gradio Space.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping improve hKomi Transcribe. Please include a minimal reproduction and your runtime details.
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model variant
+      options:
+        - hKomi Nano JA (hKomi/hkomi-transcribe-nano-ja)
+        - hKomi Pico JA (hKomi/hkomi-transcribe-pico-ja)
+        - GGUF preset (Nano JA / Pico JA)
+        - Other / not applicable
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      options:
+        - transformers (hkomi-transcribe CLI / Python)
+        - transcribe.cpp (GGUF)
+        - Gradio Space
+        - Evaluation scripts
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware / OS
+      placeholder: "e.g. NVIDIA RTX 3090, Ubuntu 24.04; Apple M2, macOS 15; AMD Ryzen 7 7700X, Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide the exact command or UI steps, the input audio details, and what happened.
+      placeholder: |
+        1. Run `hkomi-transcribe samples/sample_ja.wav --mode clean`
+        2. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traceback
+      render: shell
+    validations:
+      required: false
