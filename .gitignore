@@ -26,6 +26,7 @@ env/
 # Local eval outputs & audio scratch
 eval_out/
 subtitles_out/
+sample.json
 *.srt
 *.vtt
 *.ass

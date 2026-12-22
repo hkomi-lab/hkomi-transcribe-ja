@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-timestamps",
         action="store_true",
-        help="Skip word-timestamp alignment (applies to --format txt and json; ignored for srt/vtt/ass).",
+        help="Skip word-timestamp alignment for --format json (txt never runs alignment; srt/vtt/ass always require it).",
     )
     parser.add_argument(
         "--device",
@@ -89,7 +89,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         deterministic=args.deterministic,
     )
     model_id = resolve_model_id(args.model)
-    timestamps = (not args.no_timestamps) or args.format in {"srt", "vtt", "ass"}
+    timestamps = (args.format in {"srt", "vtt", "ass"}) or (
+        args.format == "json" and not args.no_timestamps
+    )
 
     result = transcribe_audio(
         model_obj,

@@ -2,17 +2,19 @@
 """Minimal Transformers quickstart for hKomi Nano JA / Pico JA."""
 
 import argparse
+from pathlib import Path
 
 import soundfile as sf
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
 DEFAULT_MODEL = "hKomi/hkomi-transcribe-nano-ja"
+DEFAULT_SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "sample_ja.wav"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("audio", nargs="?", default="samples/sample_ja.wav")
+    parser.add_argument("audio", nargs="?", default=str(DEFAULT_SAMPLE))
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,

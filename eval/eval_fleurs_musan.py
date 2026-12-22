@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Evaluate FLEURS ja_jp (test) CER, throughput, optional MUSAN non-speech gate,
-and optional native 10 ms word-timestamp health checks.
+and optional native word-timestamp health checks.
 """
 
 from __future__ import annotations
@@ -124,20 +124,44 @@ def load_fleurs(
     return rows
 
 
+def _subsample_evenly(paths: list[Path], limit: int) -> list[Path]:
+    if limit > 0 and len(paths) > limit:
+        step = len(paths) / float(limit)
+        return [paths[int(i * step)] for i in range(limit)]
+    return paths
+
+
 def collect_musan_files(musan_dir: Path, limit: int) -> list[Path]:
     if not musan_dir.exists():
         return []
     if musan_dir.is_file():
         return [musan_dir]
+
+    def _is_non_speech(path: Path) -> bool:
+        rel_parts = [p.lower() for p in path.relative_to(musan_dir).parts[:-1]]
+        return "speech" not in rel_parts
+
+    noise_dir = musan_dir / "noise"
+    music_dir = musan_dir / "music"
+    if noise_dir.is_dir() and music_dir.is_dir() and limit >= 2:
+        noise_files = sorted(
+            p for p in noise_dir.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS
+        )
+        music_files = sorted(
+            p for p in music_dir.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS
+        )
+        if noise_files and music_files:
+            half = limit // 2
+            return _subsample_evenly(noise_files, half) + _subsample_evenly(
+                music_files, limit - half
+            )
+
     files = sorted(
         path
         for path in musan_dir.rglob("*")
-        if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS
+        if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS and _is_non_speech(path)
     )
-    if limit > 0 and len(files) > limit:
-        step = len(files) / float(limit)
-        files = [files[int(i * step)] for i in range(limit)]
-    return files
+    return _subsample_evenly(files, limit)
 
 
 def evaluate_musan(
@@ -414,7 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=0,
         metavar="N",
-        help="Run native 10 ms word-timestamp checks on the first N FLEURS clips.",
+        help="Run native word-timestamp checks on the first N FLEURS clips.",
     )
     parser.add_argument("--output", type=Path, default=None, help="Write JSON summary to this path.")
     return parser

@@ -1,4 +1,4 @@
-"""hKomi Transcribe JA Gradio Space: Nano JA & Pico JA with 10 ms timestamps."""
+"""hKomi Transcribe JA Gradio Space: Nano JA & Pico JA with native word timestamps."""
 
 from __future__ import annotations
 
@@ -47,7 +47,8 @@ def normalize_pcm(wav: np.ndarray) -> np.ndarray:
     """Convert signed/unsigned PCM or float audio to float32 in [-1.0, 1.0]."""
     arr = np.asarray(wav)
     if arr.dtype.kind == "f":
-        return np.ascontiguousarray(np.clip(arr.astype(np.float32, copy=False), -1.0, 1.0))
+        out = np.nan_to_num(arr.astype(np.float32, copy=False), nan=0.0, posinf=1.0, neginf=-1.0)
+        return np.ascontiguousarray(np.clip(out, -1.0, 1.0))
     if arr.dtype.kind == "u":
         mid = (float(np.iinfo(arr.dtype).max) + 1.0) / 2.0
         out = (arr.astype(np.float32) - mid) / mid
@@ -72,9 +73,13 @@ def load_audio(source: Any, target_sr: int = SAMPLE_RATE) -> np.ndarray:
         except Exception as exc:
             raise gr.Error(f"Could not decode audio file: {exc}") from exc
         wav = normalize_pcm(raw)
+    if wav.size == 0:
+        return np.ascontiguousarray(np.zeros((0,), dtype=np.float32))
     if wav.ndim > 1:
         wav = wav.mean(axis=1)
     sr = int(sr)
+    if sr <= 0:
+        raise gr.Error(f"Invalid audio sample rate: {sr}")
     if wav.size > 0 and sr != target_sr:
         g = math.gcd(sr, target_sr)
         wav = resample_poly(wav, target_sr // g, sr // g)
@@ -113,8 +118,8 @@ def _to_cpu_alignment(out: Any) -> Any:
         else getattr(out, "word_boundary_logits", None)
     )
     return SimpleNamespace(
-        word_timestamp_logits=wt.detach().cpu() if wt is not None else None,
-        word_boundary_logits=wb.detach().cpu() if wb is not None else None,
+        word_timestamp_logits=wt.detach().float().cpu() if wt is not None else None,
+        word_boundary_logits=wb.detach().float().cpu() if wb is not None else None,
     )
 
 
@@ -163,12 +168,18 @@ def _resolve_cues(
     pause_gap: float = 0.6,
 ):
     if words:
-        return group_cues(
-            words,
-            max_chars=max_chars,
-            max_duration=max_duration,
-            pause_gap=pause_gap,
-        )
+        cues = [
+            cue
+            for cue in group_cues(
+                words,
+                max_chars=max_chars,
+                max_duration=max_duration,
+                pause_gap=pause_gap,
+            )
+            if "".join(w["text"] for w in cue).strip()
+        ]
+        if cues:
+            return cues
     clean = (text or "").strip()
     if not clean:
         return []
@@ -220,14 +231,16 @@ def format_srt(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_end_ms = 0
     for cue in cues:
         cue_text = "".join(w["text"] for w in cue).strip()
         if not cue_text:
             continue
-        start_s = max(0.0, _safe_seconds(cue[0]["start"]))
-        end_s = max(_safe_seconds(cue[-1]["end"]), start_s + 0.01)
-        start = _clock(start_s, ",")
-        end = _clock(end_s, ",")
+        start_ms = max(prev_end_ms, int(round(max(0.0, _safe_seconds(cue[0]["start"])) * 1000)))
+        end_ms = max(start_ms + 10, int(round(max(0.0, _safe_seconds(cue[-1]["end"])) * 1000)))
+        prev_end_ms = end_ms
+        start = _clock(start_ms / 1000.0, ",")
+        end = _clock(end_ms / 1000.0, ",")
         blocks.append(f"{len(blocks) + 1}\n{start} --> {end}\n{cue_text}")
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
@@ -250,14 +263,16 @@ def format_vtt(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_end_ms = 0
     for cue in cues:
         cue_text = "".join(w["text"] for w in cue).strip()
         if not cue_text:
             continue
-        start_s = max(0.0, _safe_seconds(cue[0]["start"]))
-        end_s = max(_safe_seconds(cue[-1]["end"]), start_s + 0.01)
-        start = _clock(start_s, ".")
-        end = _clock(end_s, ".")
+        start_ms = max(prev_end_ms, int(round(max(0.0, _safe_seconds(cue[0]["start"])) * 1000)))
+        end_ms = max(start_ms + 10, int(round(max(0.0, _safe_seconds(cue[-1]["end"])) * 1000)))
+        prev_end_ms = end_ms
+        start = _clock(start_ms / 1000.0, ".")
+        end = _clock(end_ms / 1000.0, ".")
         blocks.append(f"{start} --> {end}\n{cue_text}")
     body = "\n\n".join(blocks)
     return "WEBVTT\n\n" + body + ("\n" if body else "")
@@ -301,13 +316,14 @@ def format_ass(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_cue_end_cs = 0
     for cue in cues:
         plain_text = "".join(w["text"] for w in cue).strip()
         if not plain_text:
             continue
         has_words = bool(words) and len(cue) > 0
         cue_start_s = max(0.0, _safe_seconds(cue[0]["start"]))
-        cue_start_cs = max(0, int(round(cue_start_s * 100)))
+        cue_start_cs = max(prev_cue_end_cs, int(round(cue_start_s * 100)))
         if karaoke and has_words:
             cursor_cs = cue_start_cs
             parts: list[str] = []
@@ -336,6 +352,7 @@ def format_ass(
             )
         if not body:
             continue
+        prev_cue_end_cs = cue_end_cs
         lines.append(
             f"Dialogue: 0,{_ass_time_cs(cue_start_cs)},{_ass_time_cs(cue_end_cs)},Default,,0,0,0,,{body}"
         )
@@ -350,33 +367,39 @@ def format_json(
     duration_s: float,
     elapsed_s: float,
 ) -> str:
+    safe_dur = max(0.0, _safe_seconds(duration_s))
+    safe_elapsed = max(0.0, _safe_seconds(elapsed_s))
+    raw_rtf = safe_dur / safe_elapsed if safe_elapsed > 0 else 0.0
     payload = {
         "model": model_id,
         "mode": mode,
-        "duration_s": round(duration_s, 3),
-        "inference_s": round(elapsed_s, 3),
-        "rtf_x": round(duration_s / elapsed_s, 2) if elapsed_s > 0 else 0.0,
+        "duration_s": round(safe_dur, 3),
+        "inference_s": round(safe_elapsed, 3),
+        "rtf_x": round(_safe_seconds(raw_rtf), 2),
         "text": text,
         "words": [
             {
                 "text": word["text"],
-                "start": round(word["start"], 3),
-                "end": round(word["end"], 3),
+                "start": round(max(0.0, _safe_seconds(word["start"])), 3),
+                "end": round(max(0.0, _safe_seconds(word["end"])), 3),
             }
             for word in words
         ],
     }
-    return json.dumps(payload, ensure_ascii=False, indent=2)
+    return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
 
 
 def _cleanup_old_exports(max_keep: int = 20) -> None:
     tmp_root = Path(tempfile.gettempdir())
-    exports = sorted(
-        (path for path in tmp_root.glob("hkomi-transcribe-*") if path.is_dir()),
-        key=lambda path: path.stat().st_mtime,
-        reverse=True,
-    )
-    for old in exports[max_keep:]:
+    scored: list[tuple[float, Path]] = []
+    for path in tmp_root.glob("hkomi-transcribe-*"):
+        try:
+            if path.is_dir():
+                scored.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    scored.sort(key=lambda item: item[0], reverse=True)
+    for _, old in scored[max_keep:]:
         shutil.rmtree(old, ignore_errors=True)
 
 
@@ -386,7 +409,9 @@ def transcribe_ui(audio_input: Any, model_label: str, mode: str, timestamps: boo
         raise gr.Error("Please provide or record Japanese audio.")
     import torch
 
-    model_id = MODELS[model_label]
+    model_id = MODELS.get(model_label)
+    if model_id is None:
+        raise gr.Error(f"Unknown model selection: {model_label}")
     model, processor, device = load_model(model_id)
     wav = load_audio(audio_input)
     if len(wav) == 0:
@@ -464,12 +489,12 @@ def transcribe_ui(audio_input: Any, model_label: str, mode: str, timestamps: boo
         "",
     ]
     if timestamps:
-        lines.append(f"{len(words)} words (native 10 ms boundaries)")
+        lines.append(f"{len(words)} words (native word timestamps)")
         lines.extend(
             f"{word['start']:7.2f}s - {word['end']:7.2f}s  {word['text']}" for word in words
         )
     else:
-        lines.append("Enable 'Compute native 10 ms word timestamps' to populate timed words.")
+        lines.append("Enable 'Compute native word timestamps' to populate timed words.")
     timing_text = "\n".join(lines)
 
     _cleanup_old_exports()
@@ -489,7 +514,7 @@ def build_ui() -> gr.Blocks:
     with gr.Blocks(title="hKomi Transcribe JA (Nano & Pico)") as demo:
         gr.Markdown(
             "# hKomi Transcribe JA (Nano & Pico)\n"
-            "Japanese speech recognition with native 10 ms word timestamps. "
+            "Japanese speech recognition with native word timestamps (80 ms CTC + 10 ms boundary head). "
             "Models: [hKomi on Hugging Face](https://huggingface.co/hKomi)."
         )
         with gr.Row():
@@ -511,12 +536,12 @@ def build_ui() -> gr.Blocks:
                 )
                 timestamps = gr.Checkbox(
                     value=True,
-                    label="Compute native 10 ms word timestamps",
+                    label="Compute native word timestamps",
                 )
                 run_button = gr.Button("Transcribe", variant="primary")
             with gr.Column():
                 transcript = gr.Textbox(label="Japanese Transcript", lines=4)
-                timing = gr.Textbox(label="Timing & 10 ms Word Timestamps", lines=12)
+                timing = gr.Textbox(label="Timing & Native Word Timestamps", lines=12)
                 with gr.Row():
                     srt_file = gr.File(label="Subtitles (.srt)")
                     ass_file = gr.File(label="Karaoke (.ass)")
@@ -547,7 +572,15 @@ def build_ui() -> gr.Blocks:
     return demo
 
 
+def _allowed_example_paths() -> list[str]:
+    candidates = [
+        Path(__file__).resolve().parent,
+        Path(__file__).resolve().parent.parent / "samples",
+    ]
+    return [str(p) for p in candidates if p.exists()]
+
+
 demo = build_ui()
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(allowed_paths=_allowed_example_paths())

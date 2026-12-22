@@ -1,12 +1,12 @@
 # hKomi Transcribe JA — Nano JA & Pico JA
 
-[English](README.md) | **日本語** · [音声デモ・ブログ](https://hkomi.com/ja/models/nano-pico-ja/) · [Hugging Face](https://huggingface.co/hKomi) · [Apache-2.0](LICENSE)
+[English](README.md) | **日本語** · [音声デモ・ブログ](https://hkomi.com/ja/models/nano-pico-ja/) · [Hugging Face](https://huggingface.co/hKomi) · [X (@hkomi_lab)](https://x.com/hkomi_lab) · [Apache-2.0](LICENSE)
 
-**ネイティブ 10 ms 単語タイムスタンプ**・外部 VAD 不要の低ハルシネーション設計・PyTorch (`transformers`) および Python 不要の GGUF (`transcribe.cpp`) 推論に対応した、Apache-2.0 日本語特化音声認識モデル（**456M** / **281M**）です。追加学習・蒸留データは許容的ライセンスの公開コーパス（`CC0` / `CC BY`）のみを使用しています。
+**ネイティブ単語タイムスタンプ**（`80 ms` CTC＋`10 ms` 境界ヘッド）・外部 VAD 不要の低ハルシネーション設計・PyTorch (`transformers`) および Python 不要の GGUF (`transcribe.cpp`) 推論に対応した、Apache-2.0 日本語特化音声認識モデル（**456M** / **281M**）です。追加学習・蒸留データは許容的ライセンスの公開コーパス（`CC0` / `CC BY`）のみを使用しています。
 
-- **456M・281M クラスの高精度：** **Nano JA**（`456M`）は FLEURS CER **3.21%**（計測した 2B 未満13モデル中1位）・`asr-ja-bench` **6.29%**。**Pico JA**（`281M`、パラメータ −38.3%）も `asr-ja-bench` で 456M ベースを上回り（**7.67%** vs. 7.90%）、未学習ドメインの感情発話 JVNV では両モデルとも 2.15B 教師を上回ります（**5.33%** / **6.28%** vs. 6.35%）。
-- **GPU・CPU 両対応で高速：** RTX 3090（`BS=32`）で **816–872× RT**（Whisper Large v3 比 8.0–8.5× 高速・VRAM 1/3.5–1/3.9）。Ryzen 7 7700X の CPU 推論（GGUF）では **1時間の音声を約2分59秒**（Nano `Q8_0`, 503 MiB）または **約1分52秒**（Pico `Q6_K`, 264 MiB）で処理。
-- **静かな非発話耐性と 10 ms 字幕：** 外部 VAD なしで MUSAN 誤出力 **4–5/100**（Whisper / Parakeet は 99–100/100）。内蔵 10 ms 単語アラインメント（外部アライナー不要）から `.srt` / `.vtt` / カラオケ `.ass` / `.json` を直接書き出し。
+- **456M・281M クラスの高精度：** **Nano JA**（`456M`）は FLEURS テスト CER **3.21%**（`verbatim`、`clean` は `3.20%`；追加学習に `FLEURS train+val` を使用）・`asr-ja-bench` **6.29%**（`clean` は `6.38%` vs. 2.15B 教師 `5.99%`）。**Pico JA**（`281M`、パラメータ −38.3%）も 5データセット加重平均で 456M ベースを上回り（**7.67%** vs. `7.90%`、未学習の感情発話 `JVNV` `12.32% → 6.28%` が牽引）、未学習 `JVNV` では両モデルとも 2.15B 教師を上回ります（**5.33%** / **6.28%** vs. `6.35%`）。
+- **GPU・CPU 両対応で高速：** RTX 3090（FLEURS `BS=32`）で **816–872× RT**（Whisper Large v3 比 8.0–8.5× 高速・VRAM 1/3.5–1/3.9）。AMD Ryzen 7 7700X 16T の CPU 推論（GGUF `BS=1`）では **1時間の音声を約2分59秒**（Nano `Q8_0`, 503 MiB）または **約1分52秒**（Pico `Q6_K`, 264 MiB）で処理。
+- **静かな非発話耐性とネイティブ字幕：** 学習時の雑音拡張から除外した評価用 MUSAN 100クリップで外部 VAD なしの誤出力 **4–5/100**（ベース `Cohere 2.0-nano` は `10/100`、Whisper / Parakeet は `99–100/100`）。内蔵単語アラインメント（外部アライナー不要）から `.srt` / `.vtt` / カラオケ `.ass` / `.json` を直接書き出し。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/pareto-dark.png">
@@ -20,7 +20,7 @@
 
 ## クイックスタート
 
-4.68 秒の **CC0-1.0** 日本語テスト音声（[`samples/sample_ja.wav`](samples/sample_ja.wav)）を同梱しているため、クローン直後に精度と 10 ms タイムスタンプを検証できます。
+4.68 秒の **CC0-1.0** 日本語テスト音声（[`samples/sample_ja.wav`](samples/sample_ja.wav)）を同梱しているため、クローン直後に精度とネイティブ単語タイムスタンプを検証できます。
 
 ### 1. Python CLI (`hkomi-transcribe`)
 
@@ -35,7 +35,7 @@ hkomi-transcribe samples/sample_ja.wav --model nano
 # -> 事故、原因の究明は急いでもらいたい
 ```
 
-ネイティブ 10 ms 単語タイムスタンプから `.srt` / `.vtt` / 単語ハイライト付きカラオケ `.ass` / `.json` を書き出せます *（281M 版は `--model pico` を指定）*：
+ネイティブ単語タイムスタンプから `.srt` / `.vtt` / 単語ハイライト付きカラオケ `.ass` / `.json` を書き出せます *（281M 版は `--model pico` を指定）*：
 
 ```bash
 hkomi-transcribe samples/sample_ja.wav --model nano --format srt -o sample.srt
@@ -68,7 +68,7 @@ dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.is_bf16_supported()) 
 processor = AutoProcessor.from_pretrained(model_id)
 model = AutoModelForSpeechSeq2Seq.from_pretrained(model_id, dtype=dtype).to(device).eval()
 
-wav, sr = sf.read("samples/sample_ja.wav", dtype="float32")
+wav = "samples/sample_ja.wav"  # パス指定時は apply_transcription_request が自動で 16 kHz リサンプル
 inputs = processor.apply_transcription_request(wav, language="ja", transcript_mode="verbatim")
 chunk_index = inputs.get("audio_chunk_index")
 moved = {
@@ -120,6 +120,8 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 
 ## ベンチマーク
 
+*デコードモード：`verbatim` はフィラーや言い淀みをそのまま書き起こし、`clean` はフィラーを除去します（上流 Cohere ベースラインの標準設定）。hKomi の追加学習には `FLEURS ja_jp` `train+val` を使用（`test` 分割は評価用に除外）し、MUSAN 評価用 100 クリップは学習時の雑音拡張から除外しています。*
+
 ### 日本語5データセット評価（`asr-ja-bench v1.1`）
 
 | モデル | FLEURS ↓ | JSUT ↓ | JVNV ↓ | TEDxJP-10K ↓ | Speech-BSD ↓ | **Pub-Weights ↓** |
@@ -129,7 +131,7 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 | **Pico JA** *(281M, verbatim)* | 5.03% | 7.97% | 6.28% | 9.37% | 5.77% | 7.67% |
 | Cohere 2.0 *(teacher, 2.15B, clean)* | **2.30%** | **5.63%** | 6.35% | **7.83%** | **4.06%** | **5.99%** |
 
-*太字＝各列の最良値。RTX 3090 BF16 greedy、[`third-intelligence/asr-ja-bench`](https://huggingface.co/datasets/third-intelligence/asr-ja-bench) `v1.1`・[`jacer`](https://github.com/third-intelligence/jacer) `v1.2.0` strict（hKomi は `verbatim`、Cohere は `clean`；hKomi `clean` の Pub-Weights は Nano `6.38%` / Pico `7.76%`）。4セット（`JSUT`, `JVNV`, `TEDxJP-10K`, および `Speech-BSD` [`CC BY-NC-SA 4.0`・評価専用]）は未学習ドメイン、`TEDxJP-10K` は取得可能だった `6,246/9,200` 件でのローカル部分再現です。`clean`/`verbatim`・`flex`/`kana`・実測重みの全行は [`eval/results/asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv) を参照してください。*
+*太字＝各列の最良値。RTX 3090 BF16 greedy、[`third-intelligence/asr-ja-bench`](https://huggingface.co/datasets/third-intelligence/asr-ja-bench) `v1.1`・[`jacer`](https://github.com/third-intelligence/jacer) `v1.2.0` strict（hKomi は `verbatim`、Cohere は `clean`；同条件 `clean` 同士では FLEURS でベース比 `−0.75 pp` [`3.20%` vs. `3.95%`]、Pub-Weights で教師比 `+0.39 pp` [`6.38%` vs. `5.99%`]、Pico `clean` Pub-Weights は `7.76%`）。`FLEURS` `train+val` は hKomi 追加学習に使用（`test` 除外）、他4セット（`JSUT`, `JVNV`, `TEDxJP-10K`, および `Speech-BSD` [`CC BY-NC-SA 4.0`・評価専用]）は未学習ドメイン、`TEDxJP-10K` は取得可能だった `6,246/9,200` 件（`2,954` 件は非公開・削除済み）でのローカル部分再現です。`clean`/`verbatim`・`flex`/`kana`・実測重みの全行は [`eval/results/asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv) を参照してください。*
 
 ### GGUF 量子化プリセット（`transcribe.cpp` v0.6.0+）
 
@@ -141,9 +143,9 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 | **Pico `Q6_K`** *(推奨)* | 263.7 MiB | 5.15% | 4/100 (`3.1 文字/分`) | **435.3× RT** | **32.1× RT** |
 | Pico `Q5_K_M` *(最小誤出力)* | **244.7 MiB** | 5.21% | **3/100** (`3.0 文字/分`) | 429.0× RT | 31.0× RT |
 
-*太字＝各列の最良値。全5ゲート（12,145件 / 19.3時間）で実測：CUDA 全発話は RTX 3090（`BS=16`）、CPU は AMD Ryzen 7 7700X（16T, `BS=1`）。全12プリセットおよび PyTorch BF16 基準値は [`eval/results/gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv) に収録しています。*
+*太字＝表示プリセット内の最良値。全5ゲート（12,145件 / 19.3時間）で実測：CUDA 全発話は RTX 3090（`BS=16`）、CPU は AMD Ryzen 7 7700X（16T, `BS=1`）。全12プリセットおよび PyTorch BF16 基準値は [`eval/results/gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv) に収録しています。*
 
-**主要オープンウェイト比較：** Nano JA（`456M`）は計測した 2B 未満13モデル中で FLEURS strict CER **1位**（`3.21%`、非商用 `KLab-ASR v1.0` `3.24%` や `Haas-ja-v1.0` `3.70%` を上回る）、2B 未満9モデル中で4ドメイン平均も **1位**（`17.75%`）。Pico JA（`281M`）は `1.54B` の Whisper Large v3（`5.20%`, `102×`, `11.05 GiB`, `100/100`）に対し、FLEURS 精度・速度（**8.5×**）・VRAM（**1/3.9**）・MUSAN（**4/100**）のすべてで上回ります。
+**主要オープンウェイト比較：** Nano JA（`456M`）は計測した 2B 未満13モデル中で FLEURS テスト strict CER **1位**（`3.21%` `verbatim` / `3.20%` `clean`、`FLEURS train+val` 追加学習あり；非商用 `KLab-ASR v1.0` `3.24%` や `Haas-ja-v1.0` `3.70%` を上回る）、2B 未満9モデル中で4ドメイン平均も **1位**（`17.75%`）。Pico JA（`281M`）は `1.54B` の Whisper Large v3（`5.20%`, `102×`, `11.05 GiB`, `100/100`）に対し、FLEURS テスト精度・速度（**8.5×**）・VRAM（**1/3.9**）・評価用 MUSAN（**4/100**）のすべてで上回ります。
 
 <details>
 <summary>5ゲート全11モデル比較・データ分割注記・評価手順</summary>
@@ -166,7 +168,7 @@ RTX 3090 BF16 greedy、同一 NFKC 正規化（[`eval/metrics.py`](eval/metrics.
 
 - **データ分割・ドメイン注記：** hKomi の追加学習・蒸留には `FLEURS ja_jp`（`train+val`、`test` 除外）、`Common Voice 22 JA`（`train/dev/other`、`test` 除外）、`YODAS 3.1` / `Emilia-YODAS/JA`（`YODAS2 dev` と同系統の YouTube-CC。バージョン間の動画 ID 重複排除は主張しません）を使用。`ReazonSpeech`（著作権法30条の4に基づくテレビ放送コーパス）は完全除外しています（`ZS` = ゼロショット、`ID` = インドメイン、無印 = 上流非公開）。
 - **`asr-ja-bench v1.1` 再現範囲：** 5件中4件は公式全クリップを網羅（計 `15,364/18,318` 件）。`TEDxJP-10K` は `2,954` 件の YouTube 動画が欠損していたため `5.55h / 8.21h` での部分再現です。`Pub-Weights` は公式時間比（`23.38h`）、実測重み（`20.72h`）は Nano JA `6.08%`・Pico JA `7.45%` です。
-- **単語タイムスタンプ評価（FLEURS 200発話）：** 両モデルとも `200/200` 正常アラインメント。ベース比の平均ドリフトは Nano JA `5.4 ms`（`p95 = 10.0 ms`）、Pico JA `22.7 ms`（`p95 = 160.0 ms`）。
+- **単語タイムスタンプ評価（FLEURS 200発話）：** 両モデルとも `200/200` 正常アラインメント（`80 ms` CTC＋`10 ms` 境界ヘッド；日本語境界の多くは `80 ms` 刻みに整合）。7,857 一致境界における `Cohere 2.0-nano` 比の平均ドリフトは Nano JA `5.4 ms`（`p95 = 10.0 ms`）、Pico JA `22.7 ms`（`p95 = 160.0 ms`）。
 - **生データ CSV：** [`asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv) · [`five_gate_comparison.csv`](eval/results/five_gate_comparison.csv) · [`fleurs_15models.csv`](eval/results/fleurs_15models.csv) · [`gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv)
 
 </details>
@@ -183,7 +185,7 @@ RTX 3090 BF16 greedy、同一 NFKC 正規化（[`eval/metrics.py`](eval/metrics.
 | [`fsicoli/common_voice_22_0`](https://huggingface.co/datasets/fsicoli/common_voice_22_0) | 日本語 `train/dev/other`（`test` 除外） | `CC0-1.0` |
 | [`espnet/yodas3.1`](https://huggingface.co/datasets/espnet/yodas3.1) | 日本語サブセット | `CC-BY-4.0`（原音源 `CC-BY-3.0`） |
 | [`google/fleurs`](https://huggingface.co/datasets/google/fleurs) | `ja_jp` `train+validation`（`test` 除外） | `CC-BY-4.0` |
-| [`MUSAN`](https://www.openslr.org/17/) | `noise/free-sound`, `noise/sound-bible`, `music/rfm` | パブリックドメイン（米国基準） / `CC-BY-3.0` |
+| [`MUSAN`](https://www.openslr.org/17/) | `noise/free-sound`, `noise/sound-bible`, `music/rfm`（評価用100件は除外） | `CC-BY-4.0` アーカイブ（原トラック米国 PD / `CC-BY-3.0`） |
 
 コード・重みともに **Apache-2.0** です。ベース／教師モデルの事前学習データの来歴・管理は CohereLabs によります。Apache-2.0 §4(b) 改変表記および MUSAN トラック単位の帰属表記は [`NOTICE`](NOTICE) と [`THIRD_PARTY_ATTRIBUTIONS.md`](THIRD_PARTY_ATTRIBUTIONS.md) を参照してください。
 
@@ -195,8 +197,8 @@ RTX 3090 BF16 greedy、同一 NFKC 正規化（[`eval/metrics.py`](eval/metrics.
 - **日本語特化：** ベースモデルの他13言語に対する認識精度は意図的に低下しています（日本語発話中の一般的な英語借用語は保持）。
 - **音声長：** 単一パスは `35 秒` 以下。それ以上の音声は `hkomi-transcribe`（自動リサンプル対応）および `examples/pytorch_quickstart.py`（16 kHz 入力）で `audio_chunk_index` により自動チャンク処理されます。
 - **言語タグ：** 4 秒未満の短い発話では `language="ja"` の明示指定を推奨します。
-- **希少漢字と単語タイムスタンプ：** 上流 `transformers` `cohere_asr_v2` および `transcribe.cpp` `v0.6.0` では、UTF-8 バイトフォールバックの希少漢字（例：`敵`）は全文テキスト（`.txt` / `.json["text"]`）には出力されますが、単語タイムスタンプ配列（`.srt`/`.vtt`/`.ass`）からは省略されます。
-- **歌唱ボーカル：** インストゥルメンタル音源で BGM 拡張を行っているため、発話のない歌唱曲では短い歌詞断片が出力される場合があります。
+- **語彙外バイトフォールバック漢字と単語タイムスタンプ：** 上流 `transformers` `cohere_asr_v2` および `transcribe.cpp` `v0.6.0` では、UTF-8 バイトフォールバックで表現される語彙外漢字（例：`敵`）は全文テキスト（`.txt` / `.json["text"]`）には出力されますが、単語タイムスタンプ配列（`.srt`/`.vtt`/`.ass`）からは省略されます。
+- **歌唱ボーカル：** インストゥルメンタル音源で BGM 拡張を行っているため、発話を伴わない歌唱曲では歌詞が出力される場合があります。
 
 ---
 
@@ -217,15 +219,15 @@ RTX 3090 BF16 greedy、同一 NFKC 正規化（[`eval/metrics.py`](eval/metrics.
 
 ```bibtex
 @misc{hkomi2026nanoja,
-  title  = {hkomi-transcribe-nano-ja: Permissively Distilled Japanese ASR with Native Word Timestamps},
-  author = {hKomi},
+  title  = {hkomi-transcribe-nano-ja: Permissively Distilled {Japanese} {ASR} with Native Word Timestamps},
+  author = {{hKomi}},
   year   = {2026},
   url    = {https://huggingface.co/hKomi/hkomi-transcribe-nano-ja}
 }
 
 @misc{hkomi2026picoja,
-  title  = {hkomi-transcribe-pico-ja: 281M Pruned and Distilled Japanese ASR with Native Word Timestamps},
-  author = {hKomi},
+  title  = {hkomi-transcribe-pico-ja: {281M} Pruned and Distilled {Japanese} {ASR} with Native Word Timestamps},
+  author = {{hKomi}},
   year   = {2026},
   url    = {https://huggingface.co/hKomi/hkomi-transcribe-pico-ja}
 }

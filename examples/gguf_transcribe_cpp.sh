@@ -22,23 +22,25 @@ CLI="$BUILD_DIR/bin/transcribe-cli"
 # 2. Download a recommended preset (swap to the Pico preset if preferred).
 REPO="hKomi/hkomi-transcribe-nano-ja-GGUF"
 GGUF_FILE="hkomi-transcribe-nano-ja-Q8_0.gguf"
-if command -v hf >/dev/null 2>&1; then
-  hf download "$REPO" "$GGUF_FILE" --local-dir "$MODEL_DIR"
-else
-  (cd "$MODEL_DIR" && curl -fL "https://huggingface.co/${REPO}/resolve/main/${GGUF_FILE}" -o "${GGUF_FILE}")
+if [ ! -s "$MODEL_DIR/$GGUF_FILE" ]; then
+  if command -v hf >/dev/null 2>&1; then
+    hf download "$REPO" "$GGUF_FILE" --local-dir "$MODEL_DIR"
+  else
+    (cd "$MODEL_DIR" && curl -fL "https://huggingface.co/${REPO}/resolve/main/${GGUF_FILE}" -o "${GGUF_FILE}")
+  fi
 fi
 # Pico preset:
 # REPO="hKomi/hkomi-transcribe-pico-ja-GGUF"
 # GGUF_FILE="hkomi-transcribe-pico-ja-Q6_K.gguf"
 
-# 3. Single-file transcription with native 10 ms word timestamps.
+# 3. Single-file transcription with native word timestamps.
 "$CLI" \
   -m "$MODEL_DIR/$GGUF_FILE" \
   -l ja --style verbatim --timestamps word \
   "$REPO_ROOT/samples/sample_ja.wav"
 
 # 4. Batched GPU throughput run with JSONL output (segment-level; use single-file
-# mode above for 10 ms word timestamps). Use a CUDA build (-DTRANSCRIBE_CUDA=ON)
+# mode above for native word timestamps). Use a CUDA build (-DTRANSCRIBE_CUDA=ON)
 # with --backend cuda for GPU runs; auto selects Metal/CPU on the default build.
 printf '%s\n' "$REPO_ROOT/samples/sample_ja.wav" > "$WORK_DIR/batch.list"
 "$CLI" \

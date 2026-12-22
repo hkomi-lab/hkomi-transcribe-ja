@@ -10,7 +10,7 @@ The extras install `jacer==1.2.0`, `datasets>=3.0.0`, and `huggingface-hub>=0.34
 
 ### 60-Second Online Smoke Test (`google/fleurs`)
 
-Verify live inference, CER scoring, and native 10 ms word-timestamp health on 20 online FLEURS clips with no local data prep:
+Verify live inference, CER scoring, and native word-timestamp health on 20 online FLEURS clips with no local data prep:
 
 ```bash
 python eval/eval_fleurs_musan.py \
@@ -84,16 +84,16 @@ python eval/eval_fleurs_musan.py \
 ```
 
 - **FLEURS**: reports NFKC CER (plus breakdown), optional `jacer` strict/flex/kana when `jacer` is installed, throughput (`xRT`), and peak CUDA VRAM (`peak_vram_gib`). It loads the Parquet revision (`--revision refs/convert/parquet`, using `ja_jp/test/*.parquet`) by default for `datasets>=4.0` compatibility and decodes audio bytes without requiring `torchcodec`; pass `--revision ""` to use the default Hub revision, and `--limit N` for quick smoke tests.
-- **MUSAN non-speech gate (`--musan-dir`)**: pass a local directory of non-speech MUSAN clips. The runner deterministically selects up to `--musan-clips` (default 100) audio files sorted by path, caps each clip to `--musan-max-sec 12.0` seconds (the published gate; use `<= 0` for uncapped), decodes with `soundfile`/libsndfile (no M4A), and transcribes them with **zero external VAD** using `--musan-max-new-tokens 64`. It reports clips with any non-empty normalized transcript (`hallucinated_clips / clips`) and hallucinated normalized characters per minute of audio (`chars_per_min`). Empty output is the desired result.
-- **Timestamp health (`--check-timestamps N`)**: aligns the first `N` FLEURS clips with the native 10 ms word head and reports word count, monotonicity, non-overlap, in-bounds timing, zero-length words, and mean/p95 word duration in milliseconds.
+- **MUSAN non-speech gate (`--musan-dir`)**: pass a local MUSAN root or non-speech directory. Any `speech/` subdirectory is automatically excluded; when both `noise/` and `music/` subdirectories are present, the runner deterministically stratifies half of `--musan-clips` from each (default 50 noise + 50 music). Each clip is capped to `--musan-max-sec 12.0` seconds (the published gate; use `<= 0` for uncapped), decoded with `soundfile`/libsndfile (no M4A), and transcribed with **zero external VAD** using `--musan-max-new-tokens 64`. It reports clips with any non-empty normalized transcript (`hallucinated_clips / clips`) and hallucinated normalized characters per minute of audio (`chars_per_min`). Empty output is the desired result.
+- **Timestamp health (`--check-timestamps N`)**: aligns the first `N` FLEURS clips with the native alignment head (`80 ms` CTC + `10 ms` boundary head) and reports word count, monotonicity, non-overlap, in-bounds timing, zero-length words, and mean/p95 word duration in milliseconds.
 
 ## 3. Hardware and measurement conditions
 
-- **GPU**: NVIDIA RTX 3090 (24 GB), CUDA with BF16 model weights, greedy decoding (`BS=32` for published `five_gate_comparison.csv` and `fleurs_15models.csv` speeds/VRAM, except `Qwen3-ASR-1.7B-JA` at `BS=16`; `Kanaria v1.0` in `fleurs_15models.csv` was evaluated as ONNX FP32). Reported `speed_xrt` and `xrt` are `audio_seconds / inference_seconds`; larger is faster.
+- **GPU**: NVIDIA RTX 3090 (24 GB), CUDA with BF16 model weights, greedy decoding (`BS=32` for published `five_gate_comparison.csv` and `fleurs_15models.csv` speeds/VRAM — pass `--batch-size 32` to reproduce; `Qwen3-ASR-1.7B-JA` at `BS=16`; `Kanaria v1.0` in `fleurs_15models.csv` was evaluated as ONNX FP32). In `fleurs_15models.csv`, hKomi rows report `verbatim` strict CER (`3.21%` / `5.03%`; matched `clean` is `3.20%` / `5.08%`) paired with `BS=32` throughput/VRAM/MUSAN from `five_gate_comparison.csv`. Reported `speed_xrt` and `xrt` are `audio_seconds / inference_seconds`; larger is faster.
 - **CPU**: AMD Ryzen 7 7700X (16 threads) for the GGUF CPU columns in `eval/results/gguf_quantization_parity.csv`.
 - **GGUF CUDA**: `transcribe.cpp` v0.6.0+ with CUDA, batch 16 for `cuda_allspeech_bs16_xrt`; model load times are in milliseconds.
 - Timing is single-rig and depends on batch size, sequence lengths, and software versions. Compare rows within a table rather than mixing runs from different machines.
-- `eval/results/five_gate_comparison.csv` covers four public Japanese benchmarks plus the MUSAN gate: FLEURS NFKC CER, ReazonSpeech test `s0` CER (with upstream domain tag), Common Voice 22.0 `ja` test CER, YODAS2 dev CER, and their unweighted average (`Avg4_CER`). Each model's training data domain is reported neutrally in `reazonspeech_domain` (`ZS` = zero-shot, `ID` = in-domain per upstream disclosure, `unspecified` = upstream exposure not disclosed).
+- `eval/results/five_gate_comparison.csv` covers four public Japanese benchmarks plus the MUSAN gate: FLEURS NFKC CER, ReazonSpeech test `s0` CER (with upstream domain tag), Common Voice 22.0 `ja` test CER, YODAS2 dev CER, and their unweighted average (`Avg4_CER`, computed from unrounded per-domain CERs before 2-decimal rounding). Blank `musan_ch_per_min` cells for upstream Cohere models indicate only clip-level counts were recorded in that pass. Each model's training data domain is reported neutrally in `reazonspeech_domain` (`ZS` = zero-shot, `ID` = in-domain per upstream disclosure, `unspecified` = upstream exposure not disclosed).
 
 ## 4. Result tables
 

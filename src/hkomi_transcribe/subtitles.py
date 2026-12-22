@@ -66,12 +66,16 @@ def _resolve_cues(
     max_duration: float,
     pause_gap: float,
 ) -> list[list[WordSegment]]:
-    cues = group_words_into_cues(
-        result.words,
-        max_chars=max_chars,
-        max_duration=max_duration,
-        pause_gap=pause_gap,
-    )
+    cues = [
+        cue
+        for cue in group_words_into_cues(
+            result.words,
+            max_chars=max_chars,
+            max_duration=max_duration,
+            pause_gap=pause_gap,
+        )
+        if _cue_text(cue)
+    ]
     if cues:
         return cues
     text = (result.text or "").strip()
@@ -107,14 +111,16 @@ def format_srt(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_end_ms = 0
     for cue in cues:
         text = _cue_text(cue)
         if not text:
             continue
-        start_s = max(0.0, _safe_seconds(cue[0].start))
-        end_s = max(_safe_seconds(cue[-1].end), start_s + 0.01)
-        start = _clock_ms(start_s, separator=",")
-        end = _clock_ms(end_s, separator=",")
+        start_ms = max(prev_end_ms, int(round(max(0.0, _safe_seconds(cue[0].start)) * 1000)))
+        end_ms = max(start_ms + 10, int(round(max(0.0, _safe_seconds(cue[-1].end)) * 1000)))
+        prev_end_ms = end_ms
+        start = _clock_ms(start_ms / 1000.0, separator=",")
+        end = _clock_ms(end_ms / 1000.0, separator=",")
         blocks.append(f"{len(blocks) + 1}\n{start} --> {end}\n{text}")
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
@@ -134,14 +140,16 @@ def format_vtt(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_end_ms = 0
     for cue in cues:
         text = _cue_text(cue)
         if not text:
             continue
-        start_s = max(0.0, _safe_seconds(cue[0].start))
-        end_s = max(_safe_seconds(cue[-1].end), start_s + 0.01)
-        start = _clock_ms(start_s, separator=".")
-        end = _clock_ms(end_s, separator=".")
+        start_ms = max(prev_end_ms, int(round(max(0.0, _safe_seconds(cue[0].start)) * 1000)))
+        end_ms = max(start_ms + 10, int(round(max(0.0, _safe_seconds(cue[-1].end)) * 1000)))
+        prev_end_ms = end_ms
+        start = _clock_ms(start_ms / 1000.0, separator=".")
+        end = _clock_ms(end_ms / 1000.0, separator=".")
         blocks.append(f"{start} --> {end}\n{text}")
     body = "\n\n".join(blocks)
     return "WEBVTT\n\n" + body + ("\n" if body else "")
@@ -202,13 +210,14 @@ def format_ass(
         max_duration=max_duration,
         pause_gap=pause_gap,
     )
+    prev_cue_end_cs = 0
     for cue in cues:
         plain_text = _cue_text(cue)
         if not plain_text:
             continue
         has_words = bool(result.words) and len(cue) > 0
         cue_start_s = max(0.0, _safe_seconds(cue[0].start))
-        cue_start_cs = max(0, int(round(cue_start_s * 100)))
+        cue_start_cs = max(prev_cue_end_cs, int(round(cue_start_s * 100)))
         if karaoke and has_words:
             cursor_cs = cue_start_cs
             parts: list[str] = []
@@ -237,6 +246,7 @@ def format_ass(
             )
         if not text:
             continue
+        prev_cue_end_cs = cue_end_cs
         lines.append(
             f"Dialogue: 0,{_ass_time_cs(cue_start_cs)},{_ass_time_cs(cue_end_cs)},Default,,0,0,0,,{text}"
         )
@@ -245,28 +255,27 @@ def format_ass(
 
 def format_json(result: TranscriptionResult) -> str:
     """Render a UTF-8 JSON transcript with metadata and timed words."""
-    rtf_x = (
-        round(result.duration_s / result.inference_s, 2)
-        if result.inference_s > 0
-        else 0.0
-    )
+    duration_s = max(0.0, _safe_seconds(result.duration_s))
+    inference_s = max(0.0, _safe_seconds(result.inference_s))
+    raw_rtf = duration_s / inference_s if inference_s > 0 else 0.0
+    rtf_x = round(_safe_seconds(raw_rtf), 2)
     payload: dict[str, Any] = {
         "model": result.model_id,
         "mode": result.mode,
-        "duration_s": round(result.duration_s, 3),
-        "inference_s": round(result.inference_s, 3),
+        "duration_s": round(duration_s, 3),
+        "inference_s": round(inference_s, 3),
         "rtf_x": rtf_x,
         "text": result.text,
         "words": [
             {
                 "text": word.text,
-                "start": round(word.start, 3),
-                "end": round(word.end, 3),
+                "start": round(max(0.0, _safe_seconds(word.start)), 3),
+                "end": round(max(0.0, _safe_seconds(word.end)), 3),
             }
             for word in result.words
         ],
     }
-    return json.dumps(payload, ensure_ascii=False, indent=2)
+    return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
 
 
 def export_subtitles(result: TranscriptionResult, fmt: str, **kwargs: Any) -> str:

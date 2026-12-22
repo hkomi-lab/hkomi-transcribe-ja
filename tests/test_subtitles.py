@@ -625,3 +625,105 @@ def test_result_csv_values_and_ordering():
     nano_q8 = next(row for row in gguf if row["file"] == "hkomi-transcribe-nano-ja-Q8_0.gguf")
     assert float(nano_q8["size_mib"]) == 503.3
     assert float(nano_q8["cpu_ryzen7700x_16t_bs1_xrt"]) == 20.1
+
+
+def test_subtitles_non_overlapping_on_zero_duration_words():
+    result = TranscriptionResult(
+        text="はい。次です。",
+        words=[
+            WordSegment(text="はい。", start=1.0, end=1.0),
+            WordSegment(text="次です。", start=1.0, end=1.0),
+        ],
+        duration_s=2.0,
+        inference_s=0.1,
+    )
+    srt = format_srt(result)
+    assert "00:00:01,000 --> 00:00:01,010" in srt
+    assert "00:00:01,010 --> 00:00:01,020" in srt
+
+    vtt = format_vtt(result)
+    assert "00:00:01.000 --> 00:00:01.010" in vtt
+    assert "00:00:01.010 --> 00:00:01.020" in vtt
+
+    ass = format_ass(result)
+    dialogue_lines = [line for line in ass.splitlines() if line.startswith("Dialogue:")]
+    assert len(dialogue_lines) == 2
+    end_1 = dialogue_lines[0].split(",")[2]
+    start_2 = dialogue_lines[1].split(",")[1]
+    assert start_2 >= end_1
+
+
+def test_subtitles_whitespace_words_fallback_to_text():
+    result = TranscriptionResult(
+        text="テスト音声",
+        words=[WordSegment(text="   ", start=0.0, end=0.5)],
+        duration_s=1.0,
+    )
+    srt = format_srt(result)
+    assert "テスト音声" in srt
+
+
+def test_format_json_sanitizes_non_finite_values():
+    result = TranscriptionResult(
+        text="テスト",
+        words=[WordSegment(text="テスト", start=float("nan"), end=float("inf"))],
+        duration_s=float("nan"),
+        inference_s=float("inf"),
+        model_id="hKomi/hkomi-transcribe-nano-ja",
+        mode="verbatim",
+    )
+    rendered = format_json(result)
+    parsed = json.loads(rendered)
+    assert parsed["duration_s"] == 0.0
+    assert parsed["inference_s"] == 0.0
+    assert parsed["rtf_x"] == 0.0
+    assert parsed["words"][0]["start"] == 0.0
+    assert parsed["words"][0]["end"] == 0.0
+
+
+def test_transcribe_audio_empty_channel_2d_array():
+    wav = np.zeros((1600, 0), dtype=np.float32)
+    res = transcribe_audio(None, None, wav, model_id="nano", mode="verbatim")
+    assert res.text == ""
+    assert res.words == []
+    assert res.duration_s == 0.0
+
+
+def test_cli_txt_format_skips_timestamps(monkeypatch, capsys):
+    from hkomi_transcribe import cli
+
+    captured = {}
+
+    monkeypatch.setattr(cli, "load_audio", lambda path: np.zeros(1600, dtype=np.float32))
+    monkeypatch.setattr(cli, "load_model", lambda *a, **kw: (None, None, "cpu"))
+
+    def fake_transcribe(model, proc, wav, **kwargs):
+        captured.update(kwargs)
+        return TranscriptionResult(text="出力テキスト", duration_s=0.1, inference_s=0.01, model_id="nano")
+
+    monkeypatch.setattr(cli, "transcribe_audio", fake_transcribe)
+    assert cli.main(["dummy.wav", "--format", "txt"]) == 0
+    assert captured["timestamps"] is False
+    assert "出力テキスト" in capsys.readouterr().out
+
+    assert cli.main(["dummy.wav", "--format", "srt"]) == 0
+    assert captured["timestamps"] is True
+
+
+def test_collect_musan_files_excludes_speech_and_stratifies(tmp_path):
+    from eval_fleurs_musan import collect_musan_files
+
+    (tmp_path / "speech").mkdir()
+    (tmp_path / "noise").mkdir()
+    (tmp_path / "music").mkdir()
+    for i in range(10):
+        (tmp_path / "speech" / f"s{i:02d}.wav").write_bytes(b"")
+        (tmp_path / "noise" / f"n{i:02d}.wav").write_bytes(b"")
+        (tmp_path / "music" / f"m{i:02d}.wav").write_bytes(b"")
+
+    selected = collect_musan_files(tmp_path, limit=6)
+    assert len(selected) == 6
+    assert all("speech" not in p.parts for p in selected)
+    assert sum("noise" in p.parts for p in selected) == 3
+    assert sum("music" in p.parts for p in selected) == 3
+

@@ -45,7 +45,7 @@ def normalize_pcm(wav: np.ndarray) -> np.ndarray:
     """Convert signed/unsigned PCM or float audio to float32 in [-1.0, 1.0]."""
     arr = np.asarray(wav)
     if arr.dtype.kind == "f":
-        out = arr.astype(np.float32, copy=False)
+        out = np.nan_to_num(arr.astype(np.float32, copy=False), nan=0.0, posinf=1.0, neginf=-1.0)
         return np.ascontiguousarray(np.clip(out, -1.0, 1.0))
     if arr.dtype.kind == "u":
         # Unsigned PCM is centered at half the range (uint8 -> 128), not zero.
@@ -133,14 +133,14 @@ def _alignment_to_cpu(out: Any) -> Any:
         wt = getattr(alignment, "word_timestamp_logits", None)
         wb = getattr(alignment, "word_boundary_logits", None)
         return SimpleNamespace(
-            word_timestamp_logits=wt.detach().cpu() if wt is not None else None,
-            word_boundary_logits=wb.detach().cpu() if wb is not None else None,
+            word_timestamp_logits=wt.detach().float().cpu() if wt is not None else None,
+            word_boundary_logits=wb.detach().float().cpu() if wb is not None else None,
         )
     wt = getattr(out, "word_timestamp_logits", None)
     wb = getattr(out, "word_boundary_logits", None)
     return SimpleNamespace(
-        word_timestamp_logits=wt.detach().cpu() if wt is not None else None,
-        word_boundary_logits=wb.detach().cpu() if wb is not None else None,
+        word_timestamp_logits=wt.detach().float().cpu() if wt is not None else None,
+        word_boundary_logits=wb.detach().float().cpu() if wb is not None else None,
     )
 
 
@@ -159,8 +159,6 @@ def transcribe_audio(
     """Transcribe a 16 kHz mono waveform, optionally with native word timestamps."""
     started = time.perf_counter()
     audio = normalize_pcm(wav)
-    if audio.ndim > 1:
-        audio = audio.mean(axis=1)
     if audio.size == 0:
         return TranscriptionResult(
             text="",
@@ -170,6 +168,8 @@ def transcribe_audio(
             model_id=model_id,
             mode=mode,
         )
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
     duration_s = float(audio.shape[0]) / SAMPLE_RATE
 
     import torch

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Export SRT, WebVTT, and karaoke ASS from native 10 ms word timestamps."""
+"""Export SRT, WebVTT, and karaoke ASS from native word timestamps."""
 
 import argparse
 from pathlib import Path
 
 from hkomi_transcribe import export_subtitles, transcribe_file
 
+DEFAULT_SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "sample_ja.wav"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("audio", nargs="?", default="samples/sample_ja.wav")
+    parser.add_argument("audio", nargs="?", default=str(DEFAULT_SAMPLE))
     parser.add_argument("--model", default="nano", help="nano, pico, or a Hub repo ID")
     parser.add_argument("--mode", choices=["verbatim", "clean"], default="verbatim")
     parser.add_argument("--out-dir", default="subtitles_out")

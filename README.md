@@ -1,12 +1,12 @@
 # hKomi Transcribe JA — Nano JA & Pico JA
 
-**English** | [日本語](README_ja.md) · [Demo & Blog](https://hkomi.com/models/nano-pico-ja/) · [Hugging Face](https://huggingface.co/hKomi) · [Apache-2.0](LICENSE)
+**English** | [日本語](README_ja.md) · [Demo & Blog](https://hkomi.com/models/nano-pico-ja/) · [Hugging Face](https://huggingface.co/hKomi) · [X (@hkomi_lab)](https://x.com/hkomi_lab) · [Apache-2.0](LICENSE)
 
-Open-weight Japanese speech recognition models (**456M** and **281M**) with native 10 ms word timestamps, low non-speech hallucination without external VAD, and drop-in PyTorch (`transformers`) + zero-Python GGUF (`transcribe.cpp`) inference. Fine-tuned exclusively on permissive public corpora (`CC0` / `CC BY`) under **Apache-2.0**.
+Open-weight Japanese speech recognition models (**456M** and **281M**) with native word timestamps (`80 ms` CTC + `10 ms` boundary head), low non-speech hallucination without external VAD, and drop-in PyTorch (`transformers`) + zero-Python GGUF (`transcribe.cpp`) inference. Fine-tuned and distilled exclusively on permissive public corpora (`CC0` / `CC BY`) under **Apache-2.0**.
 
-- **Accuracy at 456M & 281M:** **Nano JA** (`456M`) hits **3.21%** FLEURS CER (#1 of 13 tested `<2B` models) and **6.29%** `asr-ja-bench`; **Pico JA** (`281M`, −38.3% params) still beats the 456M base on `asr-ja-bench` (**7.67%** vs. 7.90%), and both beat the 2.15B teacher on unseen-domain JVNV (**5.33%** / **6.28%** vs. 6.35%).
-- **GPU & CPU speed:** **816–872×** real-time on RTX 3090 (`BS=32`, 8.0–8.5× faster with 3.5–3.9× less VRAM than Whisper Large v3); on a Ryzen 7 7700X CPU (GGUF), **1 hour of audio takes ~2m 59s** (Nano `Q8_0`, 503 MiB) or **~1m 52s** (Pico `Q6_K`, 264 MiB).
-- **Quiet silence & 10 ms subtitles:** **4–5/100** MUSAN hallucinations with zero VAD (vs. 99–100/100 for Whisper / Parakeet); built-in 10 ms word alignment (no separate forced aligner) exports `.srt`, `.vtt`, karaoke `.ass`, and `.json`.
+- **Accuracy at 456M & 281M:** **Nano JA** (`456M`) hits **3.21%** FLEURS test CER (`verbatim`, `3.20%` `clean`; `FLEURS train+val` used in fine-tuning) and **6.29%** `asr-ja-bench` (`6.38%` `clean` vs. `5.99%` 2.15B teacher); **Pico JA** (`281M`, −38.3% params) outperforms the 456M base on 5-dataset weighted average (**7.67%** vs. `7.90%`, driven by unseen expressive `JVNV` `12.32% → 6.28%`), and both beat the 2.15B teacher on unseen `JVNV` (**5.33%** / **6.28%** vs. `6.35%`).
+- **GPU & CPU speed:** **816–872×** real-time on RTX 3090 (FLEURS `BS=32`, 8.0–8.5× faster with 3.5–3.9× less VRAM than Whisper Large v3); on an AMD Ryzen 7 7700X 16T CPU (GGUF `BS=1`), **1 hour of audio takes ~2m 59s** (Nano `Q8_0`, 503 MiB) or **~1m 52s** (Pico `Q6_K`, 264 MiB).
+- **Quiet silence & native subtitles:** **4–5/100** hallucinations across 100 held-out MUSAN noise/music clips (disjoint from augmentation, zero VAD; vs. `10/100` for base `Cohere 2.0-nano` and `99–100/100` for Whisper / Parakeet); native word alignment (no separate forced aligner) exports `.srt`, `.vtt`, karaoke `.ass`, and `.json`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/pareto-dark.png">
@@ -20,7 +20,7 @@ Open-weight Japanese speech recognition models (**456M** and **281M**) with nati
 
 ## Quickstart
 
-A 4.68 s **CC0-1.0** Japanese test clip ([`samples/sample_ja.wav`](samples/sample_ja.wav)) is bundled so you can verify accuracy and 10 ms timestamps immediately.
+A 4.68 s **CC0-1.0** Japanese test clip ([`samples/sample_ja.wav`](samples/sample_ja.wav)) is bundled so you can verify accuracy and native word timestamps immediately.
 
 ### 1. Python CLI (`hkomi-transcribe`)
 
@@ -35,7 +35,7 @@ hkomi-transcribe samples/sample_ja.wav --model nano
 # -> 事故、原因の究明は急いでもらいたい
 ```
 
-Export native 10 ms word timestamps directly to `.srt`, `.vtt`, word-highlighted karaoke `.ass`, or `.json` *(pass `--model pico` for the 281M variant)*:
+Export native word timestamps directly to `.srt`, `.vtt`, word-highlighted karaoke `.ass`, or `.json` *(pass `--model pico` for the 281M variant)*:
 
 ```bash
 hkomi-transcribe samples/sample_ja.wav --model nano --format srt -o sample.srt
@@ -68,7 +68,7 @@ dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.is_bf16_supported()) 
 processor = AutoProcessor.from_pretrained(model_id)
 model = AutoModelForSpeechSeq2Seq.from_pretrained(model_id, dtype=dtype).to(device).eval()
 
-wav, sr = sf.read("samples/sample_ja.wav", dtype="float32")
+wav = "samples/sample_ja.wav"  # path or 16 kHz mono float32 array (apply_transcription_request resamples paths)
 inputs = processor.apply_transcription_request(wav, language="ja", transcript_mode="verbatim")
 chunk_index = inputs.get("audio_chunk_index")
 moved = {
@@ -120,6 +120,8 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 
 ## Benchmarks
 
+*Decoding modes: `verbatim` preserves spoken fillers/disfluencies; `clean` omits fillers (default for upstream Cohere baselines). `FLEURS ja_jp` `train+val` was used in hKomi fine-tuning (`test` split held out); the 100 MUSAN eval clips are disjoint from training augmentation.*
+
 ### 5-Dataset Japanese Suite (`asr-ja-bench v1.1`)
 
 | Model | FLEURS ↓ | JSUT ↓ | JVNV ↓ | TEDxJP-10K ↓ | Speech-BSD ↓ | **Pub-Weights ↓** |
@@ -129,7 +131,7 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 | **Pico JA** *(281M, verbatim)* | 5.03% | 7.97% | 6.28% | 9.37% | 5.77% | 7.67% |
 | Cohere 2.0 *(teacher, 2.15B, clean)* | **2.30%** | **5.63%** | 6.35% | **7.83%** | **4.06%** | **5.99%** |
 
-*Bold = best in column. RTX 3090 BF16 greedy, [`jacer`](https://github.com/third-intelligence/jacer) `v1.2.0` strict on [`third-intelligence/asr-ja-bench`](https://huggingface.co/datasets/third-intelligence/asr-ja-bench) `v1.1` (hKomi shown in `verbatim`, Cohere in `clean`; hKomi `clean` Pub-Weights is `6.38%` Nano / `7.76%` Pico). Four subsets (`JSUT`, `JVNV`, `TEDxJP-10K`, and `Speech-BSD` [`CC BY-NC-SA 4.0`, eval-only]) are unseen out-of-domain; `TEDxJP-10K` covers `6,246/9,200` available YouTube clips (partial local reconstruction). Full `clean`/`verbatim`, `flex`/`kana`, and `Measured-Weighted` rows in [`eval/results/asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv).*
+*Bold = best in column. RTX 3090 BF16 greedy, [`jacer`](https://github.com/third-intelligence/jacer) `v1.2.0` strict on [`third-intelligence/asr-ja-bench`](https://huggingface.co/datasets/third-intelligence/asr-ja-bench) `v1.1` (hKomi shown in `verbatim`, Cohere in `clean`; matched `clean`-vs-`clean` gap on FLEURS is `−0.75 pp` vs. base [`3.20%` vs. `3.95%`] and `+0.39 pp` vs. teacher on Pub-Weights [`6.38%` vs. `5.99%`], Pico `clean` Pub-Weights is `7.76%`). `FLEURS` `train+val` was in hKomi fine-tuning (`test` held out); four subsets (`JSUT`, `JVNV`, `TEDxJP-10K`, and `Speech-BSD` [`CC BY-NC-SA 4.0`, eval-only]) are unseen out-of-domain; `TEDxJP-10K` covers `6,246/9,200` available YouTube clips (`2,954` unavailable). Full `clean`/`verbatim`, `flex`/`kana`, and `Measured-Weighted` rows in [`eval/results/asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv).*
 
 ### GGUF Presets (`transcribe.cpp` v0.6.0+)
 
@@ -141,9 +143,9 @@ curl -fLO https://huggingface.co/hKomi/hkomi-transcribe-nano-ja-GGUF/resolve/mai
 | **Pico `Q6_K`** *(default)* | 263.7 MiB | 5.15% | 4/100 (`3.1 ch/m`) | **435.3× RT** | **32.1× RT** |
 | Pico `Q5_K_M` *(cleanest)* | **244.7 MiB** | 5.21% | **3/100** (`3.0 ch/m`) | 429.0× RT | 31.0× RT |
 
-*Bold = best in column. Measured across all 5 public test gates (12,145 clips / 19.3h): all-speech CUDA on RTX 3090 (`BS=16`) and CPU on AMD Ryzen 7 7700X (16T, `BS=1`). All 12 presets + PyTorch BF16 references in [`eval/results/gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv).*
+*Bold = best among shown presets. Measured across all 5 public test gates (12,145 clips / 19.3h): all-speech CUDA on RTX 3090 (`BS=16`) and CPU on AMD Ryzen 7 7700X (16T, `BS=1`). All 12 presets + PyTorch BF16 references in [`eval/results/gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv).*
 
-**Against open-weight baselines:** Nano JA (`456M`) ranks #1 on FLEURS strict CER (`3.21%`) among all 13 tested `<2B` models (ahead of non-commercial `KLab-ASR v1.0` `3.24%` and `Haas-ja-v1.0` `3.70%`) and #1 on 4-domain average (`17.75%`) among all 9 tested `<2B` models. Pico JA (`281M`) outperforms `1.54B` Whisper Large v3 (`5.20%`, `102×`, `11.05 GiB`, `100/100`) on FLEURS at **8.5×** the speed, **3.9×** less VRAM, and **4/100** MUSAN hallucinations.
+**Against open-weight baselines:** Nano JA (`456M`) ranks #1 on FLEURS test strict CER (`3.21%` `verbatim` / `3.20%` `clean`; `FLEURS train+val` in fine-tuning) among all 13 tested `<2B` models (ahead of non-commercial `KLab-ASR v1.0` `3.24%` and `Haas-ja-v1.0` `3.70%`) and #1 on 4-domain average (`17.75%`) among all 9 tested `<2B` models. Pico JA (`281M`) outperforms `1.54B` Whisper Large v3 (`5.20%`, `102×`, `11.05 GiB`, `100/100`) on FLEURS test at **8.5×** the speed, **3.9×** less VRAM, and **4/100** held-out MUSAN hallucinations.
 
 <details>
 <summary>Full 5-Gate 11-model comparison, domain splits &amp; methodology</summary>
@@ -166,7 +168,7 @@ Evaluated on RTX 3090 BF16 greedy with identical NFKC normalization ([`eval/metr
 
 - **Domain & split disclosures:** hKomi training included `FLEURS ja_jp` (`train+val`; official `test` held out), `Common Voice 22 JA` (`train/dev/other`; official `test` held out), and `YODAS 3.1` / `Emilia-YODAS/JA` (same YouTube-CC family as `YODAS2 dev`; no cross-version video-ID deduplication claimed). `ReazonSpeech` (Article 30-4 TV broadcast) was strictly excluded from hKomi training (`ZS` = zero-shot, `ID` = in-domain, untagged = unspecified upstream exposure).
 - **`asr-ja-bench v1.1` scope:** 4 of 5 subsets cover 100% of official clips (`15,364/18,318` total); `2,954` `TEDxJP-10K` YouTube clips were unavailable at download time (`5.55h / 8.21h`). `Pub-Weights` weights by official v1.1 hours (`23.38h`); `Measured-Weighted` (`20.72h`) is `6.08%` for Nano JA and `7.45%` for Pico JA.
-- **Word-timestamp gate (200 FLEURS clips):** `200/200` valid alignments for both models; mean drift vs. base Nano is `5.4 ms` (`p95 = 10.0 ms`) for Nano JA and `22.7 ms` (`p95 = 160.0 ms`) for Pico JA.
+- **Word-timestamp gate (200 FLEURS clips):** `200/200` valid alignments for both models (`80 ms` CTC + `10 ms` boundary head; Japanese boundaries mostly snap to `80 ms` steps); mean drift vs. `Cohere 2.0-nano` across 7,857 matched boundaries is `5.4 ms` (`p95 = 10.0 ms`) for Nano JA and `22.7 ms` (`p95 = 160.0 ms`) for Pico JA.
 - **Raw CSVs:** [`asr_ja_bench_v1_1.csv`](eval/results/asr_ja_bench_v1_1.csv) · [`five_gate_comparison.csv`](eval/results/five_gate_comparison.csv) · [`fleurs_15models.csv`](eval/results/fleurs_15models.csv) · [`gguf_quantization_parity.csv`](eval/results/gguf_quantization_parity.csv)
 
 </details>
@@ -183,7 +185,7 @@ Training speech was restricted to four permissive public datasets and background
 | [`fsicoli/common_voice_22_0`](https://huggingface.co/datasets/fsicoli/common_voice_22_0) | Japanese `train/dev/other` (`test` held out) | `CC0-1.0` |
 | [`espnet/yodas3.1`](https://huggingface.co/datasets/espnet/yodas3.1) | Japanese subset | `CC-BY-4.0` (source audio `CC-BY-3.0`) |
 | [`google/fleurs`](https://huggingface.co/datasets/google/fleurs) | `ja_jp` `train+validation` (`test` held out) | `CC-BY-4.0` |
-| [`MUSAN`](https://www.openslr.org/17/) | `noise/free-sound`, `noise/sound-bible`, `music/rfm` | Public Domain (US) / `CC-BY-3.0` |
+| [`MUSAN`](https://www.openslr.org/17/) | `noise/free-sound`, `noise/sound-bible`, `music/rfm` (100 eval clips held out) | `CC-BY-4.0` archive (track-level US PD / `CC-BY-3.0`) |
 
 Code and weights are **Apache-2.0**. Upstream pretraining provenance of the base and teacher models is governed by CohereLabs; see [`NOTICE`](NOTICE) and [`THIRD_PARTY_ATTRIBUTIONS.md`](THIRD_PARTY_ATTRIBUTIONS.md) for Apache-2.0 §4(b) modification notices and track-level MUSAN attributions.
 
@@ -195,8 +197,8 @@ Code and weights are **Apache-2.0**. Upstream pretraining provenance of the base
 - **Japanese-specialized:** Accuracy on the base model's other 13 languages is intentionally degraded (common English loanwords in Japanese speech are retained).
 - **Clip length:** Single-pass decoding handles `≤ 35 s`; longer audio is automatically chunked via `audio_chunk_index` in `hkomi-transcribe` (auto-resamples) and `examples/pytorch_quickstart.py` (16 kHz input).
 - **Language tag:** Pass `language="ja"` explicitly for best accuracy on short (`< 4 s`) clips.
-- **Rare kanji in word timestamps:** Upstream `transformers` `cohere_asr_v2` alignment and `transcribe.cpp` `v0.6.0` keep multi-token UTF-8 byte-fallback kanji (e.g., `敵`) intact in full transcripts (`.txt` / `.json["text"]`), but omit them from per-word timestamp chunks (`.srt`/`.vtt`/`.ass`).
-- **Singing vocals:** Instrumental BGM augmentation was used during training; unaccompanied singing vocals may occasionally produce short lyric fragments.
+- **Byte-fallback (OOV) kanji in word timestamps:** Upstream `transformers` `cohere_asr_v2` alignment and `transcribe.cpp` `v0.6.0` keep multi-token UTF-8 byte-fallback kanji (e.g., `敵`) intact in full transcripts (`.txt` / `.json["text"]`), but omit them from per-word timestamp chunks (`.srt`/`.vtt`/`.ass`).
+- **Singing vocals:** Instrumental BGM augmentation was used during training; non-speech vocal music tracks may occasionally produce lyric emissions.
 
 ---
 
@@ -217,15 +219,15 @@ Code and weights are **Apache-2.0**. Upstream pretraining provenance of the base
 
 ```bibtex
 @misc{hkomi2026nanoja,
-  title  = {hkomi-transcribe-nano-ja: Permissively Distilled Japanese ASR with Native Word Timestamps},
-  author = {hKomi},
+  title  = {hkomi-transcribe-nano-ja: Permissively Distilled {Japanese} {ASR} with Native Word Timestamps},
+  author = {{hKomi}},
   year   = {2026},
   url    = {https://huggingface.co/hKomi/hkomi-transcribe-nano-ja}
 }
 
 @misc{hkomi2026picoja,
-  title  = {hkomi-transcribe-pico-ja: 281M Pruned and Distilled Japanese ASR with Native Word Timestamps},
-  author = {hKomi},
+  title  = {hkomi-transcribe-pico-ja: {281M} Pruned and Distilled {Japanese} {ASR} with Native Word Timestamps},
+  author = {{hKomi}},
   year   = {2026},
   url    = {https://huggingface.co/hKomi/hkomi-transcribe-pico-ja}
 }
