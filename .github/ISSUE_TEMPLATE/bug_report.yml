@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in hkomi-transcribe, the hKomi JA models, GGUF inference, or the Gradio Space.
+description: Report a bug in hkomi-transcribe, the hKomi JA models, GGUF inference, or the local Gradio demo.
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -24,7 +24,7 @@ body:
       options:
         - transformers (hkomi-transcribe CLI / Python)
         - transcribe.cpp (GGUF)
-        - Gradio Space
+        - Local Gradio demo
         - Evaluation scripts
     validations:
       required: true
